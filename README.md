@@ -1,6 +1,7 @@
 # Mountain · Bike · Car · Road — Object Detector
 
 Custom YOLOv8 Nano detector trained on 4 classes, deployable as a REST API on Render.
+[![Demo](https://img.shields.io/badge/demo-live-brightgreen)](https://ui-for-detect.vercel.app/)
 
 ## Folder structure
 
