@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Object Detection Upload</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: Arial, sans-serif;
+      background: #f4f4f4;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      padding: 2rem;
+    }
+    .container {
+      background: #fff;
+      border-radius: 12px;
+      padding: 2rem;
+      max-width: 580px;
+      width: 100%;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+    }
+    h2 { font-size: 20px; font-weight: 600; margin-bottom: 4px; }
+    .subtitle { font-size: 13px; color: #666; margin-bottom: 1.5rem; }
+    #drop-zone {
+      border: 2px dashed #ccc;
+      border-radius: 12px;
+      padding: 2.5rem 1rem;
+      text-align: center;
+      cursor: pointer;
+      transition: background 0.2s;
+      background: #fafafa;
+    }
+    #drop-zone:hover, #drop-zone.dragover { background: #eef6ff; border-color: #4a90e2; }
+    #drop-zone input { display: none; }
+    .drop-label { font-size: 14px; font-weight: 500; color: #333; }
+    .drop-sub { font-size: 12px; color: #999; margin-top: 4px; }
+    #preview-section { display: none; margin-top: 1.5rem; }
+    #preview-img, #result-img {
+      width: 100%; border-radius: 10px;
+      border: 1px solid #eee; max-height: 300px;
+      object-fit: contain; background: #f9f9f9;
+    }
+    #result-img { display: none; margin-top: 1rem; }
+    button {
+      width: 100%; padding: 10px; border-radius: 8px;
+      font-size: 14px; font-weight: 500; cursor: pointer;
+      margin-top: 10px; border: 1px solid #ccc;
+      background: #fff; color: #333; transition: background 0.15s;
+    }
+    button:hover { background: #f0f0f0; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    #detect-btn { background: #1a73e8; color: #fff; border-color: #1a73e8; }
+    #detect-btn:hover:not(:disabled) { background: #1558b0; }
+    #reset-btn { color: #666; font-size: 13px; }
+    #spinner { display: none; text-align: center; padding: 1rem; font-size: 13px; color: #888; }
+    #result-box {
+      display: none; margin-top: 1rem;
+      background: #fafafa; border-radius: 10px;
+      padding: 1rem; border: 1px solid #eee;
+    }
+    .result-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .result-title { font-size: 14px; font-weight: 600; }
+    .badge { font-size: 11px; padding: 3px 10px; border-radius: 20px; font-weight: 500; }
+    .badge-success { background: #e6f4ea; color: #1e7e34; }
+    .badge-danger  { background: #fdecea; color: #c62828; }
+    .detection-item {
+      display: flex; justify-content: space-between;
+      align-items: center; padding: 7px 0;
+      border-bottom: 1px solid #eee; font-size: 14px;
+    }
+    .detection-item:last-child { border-bottom: none; }
+    .detection-label { font-weight: 500; text-transform: capitalize; }
+    .conf-wrap { display: flex; align-items: center; gap: 8px; }
+    .conf-text { font-size: 13px; color: #666; min-width: 36px; text-align: right; }
+    .conf-bar-bg { width: 100px; height: 6px; background: #e0e0e0; border-radius: 4px; }
+    .conf-bar { height: 6px; border-radius: 4px; background: #1D9E75; }
+    #upload-status { display: none; margin-top: 10px; font-size: 13px; padding: 8px 10px; border-radius: 6px; }
+    .status-success { background: #e6f4ea; color: #1e7e34; }
+    .status-danger  { background: #fdecea; color: #c62828; }
+    .section-label { font-size: 12px; color: #999; margin: 10px 0 4px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.5px; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <h2>🚗 Object Detection Upload</h2>
+  <p class="subtitle">Upload a photo — if objects are detected, the annotated photo will be saved.</p>
+
+  <div id="drop-zone" onclick="document.getElementById('file-input').click()">
+    <input type="file" id="file-input" accept="image/*" onchange="handleFile(event)">
+    <p style="font-size:32px; margin-bottom:8px;">📷</p>
+    <p class="drop-label">Click or drag & drop an image</p>
+    <p class="drop-sub">JPG, PNG, WEBP supported</p>
+  </div>
+
+  <div id="preview-section">
+    <p class="section-label">Original image</p>
+    <img id="preview-img" src="" alt="Preview">
+    <button id="detect-btn" onclick="runDetection()">Run Detection</button>
+    <button id="reset-btn" onclick="reset()">Choose another image</button>
+    <div id="spinner">⏳ Analyzing image, please wait...</div>
+
+    <div id="result-box">
+      <div class="result-header">
+        <span class="result-title">Detection Results</span>
+        <span id="result-badge" class="badge"></span>
+      </div>
+      <div id="detections-list"></div>
+      <div id="upload-status"></div>
+      <div id="annotated-wrap" style="display:none;">
+        <p class="section-label">Annotated image</p>
+        <img id="result-img" src="" alt="Annotated">
+        <button id="save-btn" onclick="saveAnnotated()" style="margin-top:8px; background:#1a73e8; color:#fff; border-color:#1a73e8;">
+          💾 Save Annotated Image
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+  import { Client } from "https://esm.sh/@gradio/client";
+
+  let base64Data = null;
+  let annotatedUrl = null;
+
+  const dropZone = document.getElementById('drop-zone');
+  dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+  dropZone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropZone.classList.remove('dragover');
+    const file = e.dataTransfer.files[0];
+    if (file && file.type.startsWith('image/')) loadFile(file);
+  });
+
+  window.handleFile = function(e) {
+    const file = e.target.files[0];
+    if (file) loadFile(file);
+  };
+
+  function loadFile(file) {
+    const reader = new FileReader();
+    reader.onload = ev => {
+      base64Data = ev.target.result;
+      document.getElementById('preview-img').src = base64Data;
+      document.getElementById('preview-section').style.display = 'block';
+      document.getElementById('drop-zone').style.display = 'none';
+      document.getElementById('result-box').style.display = 'none';
+      document.getElementById('spinner').style.display = 'none';
+      document.getElementById('detect-btn').disabled = false;
+      document.getElementById('detect-btn').textContent = 'Run Detection';
+      annotatedUrl = null;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  window.runDetection = async function() {
+    const btn = document.getElementById('detect-btn');
+    btn.disabled = true;
+    btn.textContent = 'Detecting...';
+    document.getElementById('spinner').style.display = 'block';
+    document.getElementById('result-box').style.display = 'none';
+
+    try {
+      const client = await Client.connect("newtechdevng/detect-api");
+
+      // Convert base64 to Blob
+      const fetchRes = await fetch(base64Data);
+      const blob = await fetchRes.blob();
+
+      // Your space returns [annotated_image, labels_text]
+      const result = await client.predict("/predict", { image: blob });
+
+      const annotatedData = result.data?.[0]; // image output
+      const labelsRaw    = result.data?.[1] || ''; // text output
+
+      document.getElementById('spinner').style.display = 'none';
+
+      // Parse labels
+      const lines = labelsRaw.split('\n').filter(l => l.trim() && l !== 'No objects detected');
+      const detections = lines
+        .map(l => {
+          const parts = l.split(':');
+          return { label: parts[0].trim(), conf: parseFloat(parts[1]) };
+        })
+        .filter(d => !isNaN(d.conf) && d.conf >= 0.5);
+
+      // Handle annotated image (could be url or base64)
+      if (annotatedData) {
+        if (typeof annotatedData === 'string') {
+          annotatedUrl = annotatedData;
+        } else if (annotatedData.url) {
+          annotatedUrl = annotatedData.url;
+        } else if (annotatedData.path) {
+          annotatedUrl = `https://newtechdevng-detect-api.hf.space/file=${annotatedData.path}`;
+        }
+        document.getElementById('result-img').src = annotatedUrl;
+      }
+
+      showResults(detections, !!annotatedData);
+
+    } catch (err) {
+      document.getElementById('spinner').style.display = 'none';
+      showError('Error: ' + err.message + '. Make sure your HF Space is running.');
+      btn.disabled = false;
+      btn.textContent = 'Retry';
+    }
+  };
+
+  function showResults(detections, hasAnnotated) {
+    const box = document.getElementById('result-box');
+    const list = document.getElementById('detections-list');
+    const badge = document.getElementById('result-badge');
+    const statusEl = document.getElementById('upload-status');
+    const annotatedWrap = document.getElementById('annotated-wrap');
+
+    box.style.display = 'block';
+    list.innerHTML = '';
+    statusEl.style.display = 'none';
+    annotatedWrap.style.display = 'none';
+
+    if (detections.length === 0) {
+      badge.textContent = 'No detections';
+      badge.className = 'badge badge-danger';
+      list.innerHTML = '<p style="font-size:13px;color:#888;padding:8px 0;">No objects detected above 50% confidence. Image was not saved.</p>';
+      return;
+    }
+
+    badge.textContent = detections.length + ' object' + (detections.length > 1 ? 's' : '') + ' found';
+    badge.className = 'badge badge-success';
+
+    detections.forEach(d => {
+      const pct = Math.round(d.conf * 100);
+      const item = document.createElement('div');
+      item.className = 'detection-item';
+      item.innerHTML = `
+        <span class="detection-label">${d.label}</span>
+        <div class="conf-wrap">
+          <span class="conf-text">${pct}%</span>
+          <div class="conf-bar-bg"><div class="conf-bar" style="width:${pct}%"></div></div>
+        </div>`;
+      list.appendChild(item);
+    });
+
+    if (hasAnnotated && annotatedUrl) {
+      annotatedWrap.style.display = 'block';
+    }
+
+    statusEl.style.display = 'block';
+    statusEl.className = 'status-success';
+    statusEl.textContent = '✓ Objects detected! Save the annotated image below.';
+  }
+
+  window.saveAnnotated = function() {
+    if (!annotatedUrl) return;
+    const a = document.createElement('a');
+    a.href = annotatedUrl;
+    a.download = 'detected_' + Date.now() + '.jpg';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  };
+
+  function showError(msg) {
+    const box = document.getElementById('result-box');
+    box.style.display = 'block';
+    document.getElementById('detections-list').innerHTML = `<p style="font-size:13px;color:#c62828;">${msg}</p>`;
+    document.getElementById('result-badge').textContent = 'Error';
+    document.getElementById('result-badge').className = 'badge badge-danger';
+  }
+
+  window.reset = function() {
+    base64Data = null;
+    annotatedUrl = null;
+    document.getElementById('drop-zone').style.display = 'block';
+    document.getElementById('preview-section').style.display = 'none';
+    document.getElementById('file-input').value = '';
+  };
+</script>
+</body>
+</html>
