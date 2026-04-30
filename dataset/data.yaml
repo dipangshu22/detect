@@ -1,0 +1,5 @@
+path: D:/ml projects/car_bike_mountain_road_detection/detector_project/dataset
+train: images/train
+val: images/val
+nc: 3
+names: ['car', 'bicycle', 'motorcycle']
